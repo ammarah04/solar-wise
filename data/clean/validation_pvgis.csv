@@ -1,0 +1,7 @@
+City,Country,Ours (kWh/kW/yr),PVGIS (kWh/kW/yr),Difference %,Weather source
+Islamabad,Pakistan,1421,1273,11.7,live API
+Lahore,Pakistan,1427,1296,10.1,live API
+Karachi,Pakistan,1641,1444,13.7,live API
+Multan,Pakistan,1499,1363,10.0,live API
+Gwadar,Pakistan,1733,1455,19.1,live API
+Paris,France,1094,892,22.6,live API

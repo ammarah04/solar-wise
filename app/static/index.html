@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SolarWise</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Segoe UI, Arial, sans-serif; background: #f4f6f8; color: #1f2937; }
+  header { background: #0f172a; color: #fff; padding: 12px 24px; display: flex; align-items: center; gap: 16px; }
+  header h1 { margin: 0; font-size: 20px; flex: 1; }
+  main { max-width: 1100px; margin: 20px auto; padding: 0 16px; }
+  .card { background: #fff; border-radius: 10px; padding: 18px; box-shadow: 0 1px 4px rgba(0,0,0,.08); margin-bottom: 16px; }
+  .narrow { max-width: 380px; margin: 40px auto; }
+  label { display: block; font-size: 13px; font-weight: 600; margin: 10px 0 4px; }
+  input, select { width: 100%; padding: 9px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; }
+  button { background: #f59e0b; color: #1f2937; border: 0; padding: 10px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; font-size: 14px; }
+  button:hover { background: #d98a05; }
+  button.ghost { background: transparent; color: #fff; border: 1px solid #64748b; }
+  button.tab { background: #e2e8f0; margin-right: 6px; }
+  button.tab.active { background: #0f172a; color: #fff; }
+  .row { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+  .stat { background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 12px; }
+  .stat small { color: #6b7280; display: block; }
+  .stat b { font-size: 20px; }
+  .msg { margin-top: 10px; font-size: 13px; }
+  .err { color: #b91c1c; } .ok { color: #15803d; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { padding: 7px 8px; border-bottom: 1px solid #e5e7eb; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+  tr.best { background: #fef3c7; font-weight: 600; }
+  .scroll { overflow-x: auto; }
+  .chartbox { height: 280px; }
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; }
+  ul { padding-left: 20px; line-height: 1.6; }
+  .note { font-size: 12px; color: #6b7280; }
+  .badge { display: inline-block; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; margin-right: 8px; }
+  .badge.live { background: #dcfce7; color: #166534; }
+  .badge.fallback { background: #ffedd5; color: #9a3412; }
+  .badge.loc { background: #e0f2fe; color: #075985; }
+  .warn { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; padding: 10px 12px; border-radius: 8px; margin-top: 10px; font-size: 13px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<header>
+  <h1>&#9728; SolarWise: Solar sizing and savings advisor</h1>
+  <span id="who"></span>
+  <button id="logoutBtn" class="ghost" hidden>Log out</button>
+</header>
+
+<main>
+  <!-- ========== LOGIN / REGISTER ========== -->
+  <section id="authView" class="card narrow">
+    <h2 style="margin-top:0">Welcome</h2>
+    <label for="u">Username</label><input id="u" autocomplete="username">
+    <label for="p">Password (6+ characters)</label><input id="p" type="password" autocomplete="current-password">
+    <div style="margin-top:14px; display:flex; gap:8px">
+      <button id="loginBtn">Log in</button>
+      <button id="registerBtn" class="tab">Create account</button>
+    </div>
+    <div id="authMsg" class="msg"></div>
+  </section>
+
+  <!-- ========== APP ========== -->
+  <section id="appView" hidden>
+    <div style="margin-bottom:12px">
+      <button class="tab active" data-tab="advisor">Advisor</button>
+      <button class="tab" data-tab="history">My history</button>
+      <button class="tab" data-tab="models">Model metrics</button>
+    </div>
+
+    <!-- Advisor tab -->
+    <div id="tab-advisor">
+      <form id="form" class="card">
+        <div class="row">
+          <div><label>City (type any city)</label>
+            <input id="city" list="cityList" value="Islamabad" placeholder="e.g. Multan, Dubai, Paris">
+            <datalist id="cityList"><option value="Islamabad"><option value="Lahore"><option value="Karachi"><option value="Quetta"><option value="Peshawar"><option value="Multan"><option value="Faisalabad"></datalist></div>
+          <div><label>Monthly electricity use (kWh)</label><input id="kwh" type="number" step="any" value="600"></div>
+          <div><label>Usable roof area (m&sup2;)</label><input id="roof" type="number" step="any" value="60"></div>
+          <div><label>Roof orientation</label>
+            <select id="orient"><option>south</option><option>east</option><option>west</option><option>north</option></select></div>
+          <div><label>Shading</label>
+            <select id="shade"><option>none</option><option selected>light</option><option>heavy</option></select></div>
+        </div>
+        <details style="margin-top:12px">
+          <summary style="cursor:pointer;font-weight:600">Tariff and cost assumptions (optional)</summary>
+          <div class="row">
+            <div><label>Import rate (PKR/kWh)</label><input id="imp" type="number" step="any" placeholder="default 50"></div>
+            <div><label>Export / buy-back rate (PKR/kWh)</label><input id="exp" type="number" step="any" placeholder="default 11"></div>
+            <div><label>System cost (PKR per kW)</label><input id="cost" type="number" step="any" placeholder="default 140000"></div>
+          </div>
+          <p class="note">The defaults are placeholders. Replace them with current official tariffs and a real installer quote.</p>
+        </details>
+        <div style="margin-top:14px"><button type="submit">Get recommendation</button></div>
+        <div id="formMsg" class="msg"></div>
+      </form>
+
+      <div id="results" hidden>
+        <div class="card">
+          <div id="info"></div>
+          <div class="row" id="stats" style="margin-top:12px"></div>
+        </div>
+        <div class="card"><h3 style="margin-top:0">Recommendation</h3><ul id="advice"></ul></div>
+        <div class="charts">
+          <div class="card"><b>Generation vs your yearly use</b><div class="chartbox"><canvas id="c1"></canvas></div></div>
+          <div class="card"><b>Yearly savings (with error range)</b><div class="chartbox"><canvas id="c2"></canvas></div></div>
+          <div class="card"><b>Payback by system size</b><div class="chartbox"><canvas id="c3"></canvas></div></div>
+          <div class="card"><b id="fcTitle">7-day generation forecast</b><div class="chartbox"><canvas id="c4"></canvas></div><div id="fcNote" class="note"></div></div>
+        </div>
+        <div class="card"><b>All candidate sizes</b><div class="scroll"><table id="tbl"></table></div></div>
+        <p class="note">Indicative estimate only, not an engineering design or a guarantee of returns. Savings depend on tariffs, buy-back rules, installation quality and weather. The range reflects model error only.</p>
+      </div>
+    </div>
+
+    <!-- History tab -->
+    <div id="tab-history" class="card" hidden>
+      <h3 style="margin-top:0">Your last 10 requests</h3>
+      <div class="scroll"><table id="histTbl"></table></div>
+    </div>
+
+    <!-- Model metrics tab -->
+    <div id="tab-models" class="card" hidden>
+      <h3 style="margin-top:0">Solar generation models</h3>
+      <div class="scroll"><table id="mSolar"></table></div>
+      <h3>Household demand models</h3>
+      <div class="scroll"><table id="mDemand"></table></div>
+    </div>
+  </section>
+</main>
+
+<script>
+let token = sessionStorage.getItem("token");
+let user = sessionStorage.getItem("user");
+const charts = {};
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pkr = n => n == null ? "-" : "PKR " + Math.round(n).toLocaleString("en-US");
+const num = (n, d = 1) => n == null ? "-" : Number(n).toFixed(d);
+
+function errText(data, status) {
+  if (data && typeof data.detail === "string") return data.detail;
+  if (data && Array.isArray(data.detail))
+    return data.detail.map(d => (d.loc ? d.loc[d.loc.length - 1] + ": " : "") + d.msg).join("; ");
+  return "Request failed (" + status + ")";
+}
+
+async function api(path, method = "GET", body = null) {
+  const headers = { "Content-Type": "application/json" };
+  if (token) headers["Authorization"] = "Bearer " + token;
+  let res;
+  try {
+    res = await fetch(path, { method, headers, body: body ? JSON.stringify(body) : null });
+  } catch (e) {
+    throw new Error("Cannot reach the server. Is it running?");
+  }
+  let data = null;
+  try { data = await res.json(); } catch (e) {}
+  if (token && (res.status === 401 || res.status === 403)) { logout(); throw new Error("Session expired. Please log in again."); }
+  if (!res.ok) throw new Error(errText(data, res.status));
+  return data;
+}
+
+function setView() {
+  const loggedIn = !!token;
+  $("authView").hidden = loggedIn;
+  $("appView").hidden = !loggedIn;
+  $("logoutBtn").hidden = !loggedIn;
+  $("who").textContent = loggedIn ? "Logged in as " + user : "";
+}
+
+function logout() {
+  token = null; user = null;
+  sessionStorage.clear();
+  setView();
+}
+
+async function doLogin() {
+  const msg = $("authMsg"); msg.className = "msg"; msg.textContent = "";
+  try {
+    const d = await api("/login", "POST", { username: $("u").value.trim(), password: $("p").value });
+    token = d.token; user = d.username;
+    sessionStorage.setItem("token", token); sessionStorage.setItem("user", user);
+    setView();
+  } catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
+}
+
+$("loginBtn").onclick = doLogin;
+$("registerBtn").onclick = async () => {
+  const msg = $("authMsg"); msg.className = "msg"; msg.textContent = "";
+  try {
+    await api("/register", "POST", { username: $("u").value.trim(), password: $("p").value });
+    await doLogin();
+  } catch (e) { msg.className = "msg err"; msg.textContent = e.message; }
+};
+$("logoutBtn").onclick = logout;
+
+document.querySelectorAll("button.tab[data-tab]").forEach(b => {
+  b.onclick = () => {
+    document.querySelectorAll("button.tab[data-tab]").forEach(x => x.classList.remove("active"));
+    b.classList.add("active");
+    ["advisor", "history", "models"].forEach(t => $("tab-" + t).hidden = (t !== b.dataset.tab));
+    if (b.dataset.tab === "history") loadHistory();
+    if (b.dataset.tab === "models") loadModels();
+  };
+});
+
+// ---------- Advisor ----------
+$("form").onsubmit = async ev => {
+  ev.preventDefault();
+  const msg = $("formMsg"); msg.className = "msg"; msg.textContent = "Fetching live weather and calculating... (can take a few seconds)";
+  const body = {
+    city: $("city").value.trim(), monthly_kwh: parseFloat($("kwh").value), roof_m2: parseFloat($("roof").value),
+    orientation: $("orient").value, shading: $("shade").value
+  };
+  if ($("imp").value) body.import_rate = parseFloat($("imp").value);
+  if ($("exp").value) body.export_rate = parseFloat($("exp").value);
+  if ($("cost").value) body.cost_per_kw = parseFloat($("cost").value);
+  try {
+    const r = await api("/recommend", "POST", body);
+    msg.textContent = "";
+    render(r);
+    loadForecast(r, body);
+  } catch (e) { msg.className = "msg err"; msg.textContent = e.message; $("results").hidden = true; }
+};
+
+function draw(id, cfg) {
+  if (charts[id]) charts[id].destroy();
+  charts[id] = new Chart($(id), cfg);
+}
+
+async function loadForecast(r, body) {
+  const note = $("fcNote");
+  note.textContent = "Loading forecast...";
+  $("fcTitle").textContent = "7-day generation forecast (" + r.best.size_kw + " kW system, " + (r.location ? r.location.name : body.city) + ")";
+  try {
+    const q = new URLSearchParams({ city: body.city, size_kw: r.best.size_kw, orientation: body.orientation, shading: body.shading });
+    const f = await api("/forecast?" + q.toString());
+    draw("c4", { type: "bar", data: { labels: f.daily_kwh.map(d => d.date.slice(5)), datasets: [
+      { label: "Predicted kWh per day", data: f.daily_kwh.map(d => d.kwh), backgroundColor: "#f59e0b" }
+    ]}, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, title: { display: true, text: "kWh per day" } } } } });
+    note.textContent = "Based on the live weather forecast and the trained ANN.";
+  } catch (e) {
+    if (charts.c4) { charts.c4.destroy(); delete charts.c4; }
+    note.textContent = "Forecast unavailable: " + e.message;
+  }
+}
+
+function render(r) {
+  const b = r.best, t = r.table, a = r.assumptions;
+  $("results").hidden = false;
+
+  // location, data source, warning
+  const loc = r.location || {};
+  const src = r.weather_source || "";
+  const isFallback = src.startsWith("FALLBACK");
+  let info = `<span class="badge loc">${esc(loc.name || "")}${loc.country ? ", " + esc(loc.country) : ""}</span>` +
+             `<span class="badge ${isFallback ? "fallback" : "live"}">Weather data: ${esc(src)}</span>`;
+  if (r.warning) info += `<div class="warn">${esc(r.warning)}</div>`;
+  if (isFallback) info += `<div class="warn">The live weather service could not be reached, so saved data was used. Results may be less accurate for this location.</div>`;
+  $("info").innerHTML = info;
+
+  $("stats").innerHTML = [
+    ["Recommended size", b.size_kw + " kW"],
+    ["Yearly generation", Math.round(b.annual_generation_kwh).toLocaleString("en-US") + " kWh"],
+    ["Bill covered by solar", num(b.bill_covered_pct, 0) + "%"],
+    ["Net yearly savings", pkr(b.net_savings_pkr)],
+    ["Savings range", pkr(b.savings_low) + " to " + pkr(b.savings_high)],
+    ["Simple payback", num(b.payback_years) + " years"],
+    ["System cost", pkr(b.cost_pkr)],
+    ["25-year net gain", pkr(b.lifetime_net_pkr)]
+  ].map(x => `<div class="stat"><small>${x[0]}</small><b>${esc(x[1])}</b></div>`).join("");
+
+  // recommendations
+  const tips = [];
+  tips.push(`Recommended size: <b>${b.size_kw} kW</b>. ${esc(b.reason)}`);
+  tips.push(`It would supply about <b>${num(b.bill_covered_pct, 0)}%</b> of your yearly use directly from solar and save roughly <b>${pkr(b.net_savings_pkr)}</b> per year (range ${pkr(b.savings_low)} to ${pkr(b.savings_high)}), paying back in about <b>${num(b.payback_years)} years</b>.`);
+  const i = t.findIndex(x => x.size_kw === b.size_kw);
+  if (i >= 0 && i < t.length - 1) {
+    const n = t[i + 1];
+    tips.push(`The next size (${n.size_kw} kW) would cost ${pkr(n.cost_pkr - b.cost_pkr)} more for ${pkr(n.net_savings_pkr - b.net_savings_pkr)} extra savings per year, a marginal payback of ${n.marginal_payback_years == null ? "no payback" : num(n.marginal_payback_years) + " years"}, so it was not chosen.`);
+  } else if (i === t.length - 1) {
+    tips.push(`This is the largest size that fits your roof (about ${num(r.max_kw_roof)} kW). More roof area would allow a bigger system.`);
+  }
+  if (b.annual_generation_kwh > 0 && b.exported_kwh / b.annual_generation_kwh > 0.2)
+    tips.push(`About ${num(100 * b.exported_kwh / b.annual_generation_kwh, 0)}% of the generation would be exported. Exported units earn the lower export rate (PKR ${a.export_rate}/kWh), which is why bigger systems pay back more slowly.`);
+  if (b.bill_covered_pct < 60)
+    tips.push(`Solar only produces in daylight, so moving heavy appliances (washing machine, iron, water pump) to daytime raises the share of solar you use directly.`);
+  tips.push(`Tariffs and buy-back rules change. Check the current import rate, export rate and installer quotes before deciding.`);
+  $("advice").innerHTML = tips.map(x => `<li>${x}</li>`).join("");
+
+  // charts
+  const labels = t.map(x => x.size_kw + " kW");
+  draw("c1", { type: "bar", data: { labels, datasets: [
+    { label: "Used at home (kWh)", data: t.map(x => x.self_used_kwh), backgroundColor: "#f59e0b", stack: "g" },
+    { label: "Exported (kWh)", data: t.map(x => x.exported_kwh), backgroundColor: "#93c5fd", stack: "g" },
+    { type: "line", label: "Your yearly use (kWh)", data: labels.map(() => r.annual_load_kwh), borderColor: "#dc2626", borderDash: [6, 4], pointRadius: 0 }
+  ]}, options: { responsive: true, maintainAspectRatio: false, scales: { x: { stacked: true }, y: { stacked: true, title: { display: true, text: "kWh per year" } } } } });
+
+  draw("c2", { type: "line", data: { labels, datasets: [
+    { label: "Low", data: t.map(x => x.savings_low), borderColor: "#94a3b8", borderDash: [4, 4] },
+    { label: "Expected", data: t.map(x => x.net_savings_pkr), borderColor: "#16a34a", borderWidth: 3 },
+    { label: "High", data: t.map(x => x.savings_high), borderColor: "#94a3b8", borderDash: [4, 4] }
+  ]}, options: { responsive: true, maintainAspectRatio: false, scales: { y: { title: { display: true, text: "PKR per year" } } } } });
+
+  draw("c3", { type: "line", data: { labels, datasets: [
+    { label: "Payback (years)", data: t.map(x => x.payback_years), borderColor: "#0f172a", borderWidth: 3 },
+    { label: "Marginal payback of each extra step", data: t.map(x => x.marginal_payback_years), borderColor: "#f59e0b" },
+    { label: "Your limit", data: labels.map(() => a.max_marginal_payback), borderColor: "#dc2626", borderDash: [6, 4], pointRadius: 0 }
+  ]}, options: { responsive: true, maintainAspectRatio: false, scales: { y: { title: { display: true, text: "Years" } } } } });
+
+  // table
+  const head = ["Size (kW)", "Generation (kWh)", "Used at home", "Exported", "Bill covered", "Cost", "Net savings/yr", "Payback (yrs)"];
+  $("tbl").innerHTML = "<tr>" + head.map(h => `<th>${h}</th>`).join("") + "</tr>" +
+    t.map(x => `<tr class="${x.size_kw === b.size_kw ? "best" : ""}"><td>${x.size_kw}</td><td>${Math.round(x.annual_generation_kwh).toLocaleString("en-US")}</td><td>${Math.round(x.self_used_kwh).toLocaleString("en-US")}</td><td>${Math.round(x.exported_kwh).toLocaleString("en-US")}</td><td>${num(x.bill_covered_pct, 0)}%</td><td>${pkr(x.cost_pkr)}</td><td>${pkr(x.net_savings_pkr)}</td><td>${num(x.payback_years)}</td></tr>`).join("");
+}
+
+// ---------- History ----------
+async function loadHistory() {
+  const el = $("histTbl");
+  try {
+    const rows = await api("/history");
+    if (!rows.length) { el.innerHTML = "<tr><td>No requests yet.</td></tr>"; return; }
+    const head = ["When", "City", "kWh/month", "Roof m&sup2;", "Chosen size", "Savings/yr", "Payback"];
+    el.innerHTML = "<tr>" + head.map(h => `<th>${h}</th>`).join("") + "</tr>" +
+      rows.map(h => `<tr><td>${esc(h.created)}</td><td>${esc(h.inputs.city)}</td><td>${esc(h.inputs.monthly_kwh)}</td><td>${esc(h.inputs.roof_m2)}</td><td>${esc(h.best.size_kw)} kW</td><td>${pkr(h.best.net_savings_pkr)}</td><td>${num(h.best.payback_years)} yrs</td></tr>`).join("");
+  } catch (e) { el.innerHTML = `<tr><td class="err">${esc(e.message)}</td></tr>`; }
+}
+
+// ---------- Model metrics ----------
+function metricTable(rows) {
+  const head = ["Model", "Best setting", "MAE", "RMSE", "R2", "Train time (s)", "Inference ms/1000 rows"];
+  return "<tr>" + head.map(h => `<th>${h}</th>`).join("") + "</tr>" +
+    rows.map(r => `<tr><td>${esc(r.Model)}</td><td>${esc(r["Best setting"])}</td><td>${num(r.MAE, 3)}</td><td>${num(r.RMSE, 3)}</td><td>${num(r.R2, 3)}</td><td>${num(r["Train time (s)"], 2)}</td><td>${num(r["Inference ms/1000 rows"], 2)}</td></tr>`).join("");
+}
+async function loadModels() {
+  try {
+    const d = await api("/model-info");
+    $("mSolar").innerHTML = metricTable(d.solar);
+    $("mDemand").innerHTML = metricTable(d.demand);
+  } catch (e) { $("mSolar").innerHTML = `<tr><td class="err">${esc(e.message)}</td></tr>`; }
+}
+
+setView();
+</script>
+</body>
+</html>

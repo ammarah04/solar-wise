@@ -1,0 +1,1 @@
+{"solar": ["IRRADIATION", "irr_roll_1h", "irr_lag_15min", "irr_x_module_temp", "MODULE_TEMPERATURE", "time_of_day"], "demand": ["lag_1h", "hour", "lag_24h", "roll_24h_mean", "month"]}

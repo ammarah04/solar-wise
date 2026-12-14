@@ -1,0 +1,5 @@
+Model,Best setting,MAE,RMSE,R2,Train time (s),Inference ms/1000 rows
+DecisionTree,depth=6,22.5111,66.8174,0.959,0.165,0.1433
+kNN,k=20,26.9165,73.4574,0.9504,0.1647,16.1651
+ANN,"layers=(64, 32)",20.2795,63.9335,0.9624,12.1523,1.0943
+Baseline,-,78.2348,153.6987,0.7828,0.0,0.0

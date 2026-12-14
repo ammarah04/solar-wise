@@ -1,0 +1,12 @@
+# private and generated files
+app/solarwise.db
+data/cache/
+__pycache__/
+.ipynb_checkpoints/
+.vscode/
+*.pyc
+
+# big raw datasets (download them from Kaggle instead)
+data/raw/*
+!data/raw/openmeteo_pakistan_hourly.csv
+!data/raw/dataset_summary.csv

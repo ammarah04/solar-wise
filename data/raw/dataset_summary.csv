@@ -1,0 +1,8 @@
+Dataset,Rows,Columns,Missing cells,Duplicate rows
+Plant1_Gen,68778,7,0,0
+Plant1_Weather,3182,6,0,0
+Plant2_Gen,67698,7,0,0
+Plant2_Weather,3259,6,0,0
+Household,2075259,9,181853,0
+Renewable,196776,17,0,0
+OpenMeteo,219120,12,0,0
